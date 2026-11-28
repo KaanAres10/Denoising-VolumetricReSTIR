@@ -1,15 +1,15 @@
 ## Denoising Volumetric ReSTIR
 
 <p align="center">
-  <img src="docs/images/results/swarm_rr.gif" width="900"
-       alt="Video: a cloud lit by 192 coloured lights through DLSS Ray Reconstruction. Plain Volumetric ReSTIR on the left shows coloured blotches that crawl from frame to frame; with five mutations per pixel (middle) they are gone; the path-traced reference is on the right.">
+  <img src="docs/images/results/orbit_swarm_rr.gif" width="900"
+       alt="Video: the camera orbits a cloud lit by 192 coloured lights, denoised with DLSS Ray Reconstruction. Plain Volumetric ReSTIR on the left shows coloured blotches and streaks that crawl over the cloud; with five mutations per pixel on the right they are gone.">
 </p>
 <p align="center"><sub>
-192 coloured lights inside a cloud, 72 consecutive frames through DLSS Ray Reconstruction at M cap 200: plain
-Volumetric ReSTIR, five Metropolis–Hastings mutations per pixel, and the path-traced reference
-(<a href="docs/images/results/swarm_rr.mp4">mp4</a>). The same through OptiX
-(<a href="docs/images/results/swarm_optix.mp4">mp4</a>, relMSE 0.2157 → 0.0528) and 48 coloured lanterns through
-OptiX (<a href="docs/images/results/lanterns_optix.mp4">mp4</a>, 0.0502 → 0.0100).
+The camera orbits a cloud lit by 192 coloured lights (DLSS Ray Reconstruction, M cap 200): plain Volumetric ReSTIR
+on the left, five Metropolis–Hastings mutations per pixel on the right
+(<a href="docs/images/results/orbit_swarm_rr.mp4">mp4</a>). The same orbit through OptiX
+(<a href="docs/images/results/orbit_swarm_optix.mp4">mp4</a>) and with 48 coloured lanterns through OptiX
+(<a href="docs/images/results/orbit_lanterns_optix.mp4">mp4</a>).
 </sub></p>
 
 A research project at the Chair of Visualization, KTH Royal Institute of Technology, on denoising **Volumetric

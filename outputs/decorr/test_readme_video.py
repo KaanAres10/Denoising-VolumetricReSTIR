@@ -45,6 +45,39 @@ class TestCoverLayout(unittest.TestCase):
         self.assertEqual(rv.zoom_box("bunnylanterns", (720, 1280)), (89, 492, 144))
 
 
+class TestOrbit(unittest.TestCase):
+    def test_wide_tiles_keep_their_aspect(self):
+        tile = np.zeros((9, 16, 3), np.uint8)
+        frame = rv.compose_wide([tile] * 2, [("a", "b")] * 2, 326)
+        tw = (326 - rv.GAP) // 2
+        self.assertEqual(frame.size, (326, rv.HEAD + round(tw * 9 / 16)))
+
+    def test_orbit_heads_carry_no_relmse(self):
+        h = rv.orbit_heads("rr")
+        self.assertEqual([x[0] for x in h], ["Plain ReSTIR", "+ 5 mutations"])
+        self.assertTrue(all("relMSE" not in x[1] and "M cap 200" in x[1] for x in h))
+
+    def test_orbit_frames_in_frame_order(self):
+        import os
+        import tempfile
+        import cv2
+        with tempfile.TemporaryDirectory() as d:
+            for f in (1000, 801, 900):
+                cv2.imwrite(os.path.join(d, "o.Denoiser.output.%d.exr" % f), np.full((2, 2, 3), f, np.float32))
+            got = [int(x[0, 0, 0]) for x in rv.orbit_frames(d)]
+        self.assertEqual(got, [801, 900, 1000])
+
+
+class TestContentBox(unittest.TestCase):
+    def test_union_of_the_lit_pixels_padded(self):
+        a = np.zeros((100, 200, 3), np.uint8)
+        b = a.copy()
+        a[40:50, 60:70] = 255
+        b[45:60, 90:100] = 255
+        self.assertEqual(rv.content_box([a, b], pad=0.0), (40, 60, 60, 100))
+        self.assertEqual(rv.content_box([a, b], pad=0.1), (30, 70, 40, 120))
+
+
 class TestFit(unittest.TestCase):
     def test_masks_stay_boolean(self):
         m = np.zeros((4, 4), bool)

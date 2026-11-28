@@ -5,8 +5,15 @@ five_denoisers/results.json).
 
     python readme_video.py <outputs/decorr> <label> <denoiser: rr|optix> [--width 1200] [--fps 12] [--out stem]
 
+    python readme_video.py <outputs/decorr> <label> <denoiser> --orbit [--width 1200]
+
+--orbit: run_readme_orbit.sh's moving-camera frames instead, plain ReSTIR and five mutations side by side over the
+whole frame (no reference or zoom: the view moves; no relMSE: the paper measured static views).
+
 Writes <stem>.mp4 and <stem>.gif.
 """
+import glob
+import re
 import argparse
 import json
 import os
@@ -93,6 +100,85 @@ def zoom_box(label, shape):
     return int(round(y * k)), int(round(x * k)), int(round(s * k))
 
 
+def orbit_frames(d):
+    """A run_readme_orbit.sh run's captured denoiser frames, in frame order (BGR floats)."""
+    paths = glob.glob(os.path.join(d, "*.output.*.exr"))
+    paths.sort(key=lambda p: int(re.search(r"\.(\d+)\.exr$", p).group(1)))
+    import m_corr as mc
+    return [np.nan_to_num(mc.read_exr(p)[..., :3][..., ::-1].astype(np.float64), posinf=0.0) for p in paths]
+
+
+def orbit_heads(den):
+    name = ff.NAMES[den]
+    return [("Plain ReSTIR", "%s · M cap 200" % name), ("+ 5 mutations", "%s · M cap 200" % name)]
+
+
+def compose_wide(tiles, titles, width):
+    """Wide (16:9) tiles side by side under their heads, `width` pixels wide, on white."""
+    n = len(tiles)
+    tw = (width - (n - 1) * GAP) // n
+    th = round(tw * tiles[0].shape[0] / tiles[0].shape[1])
+    canvas = Image.new("RGB", (width, HEAD + th), "white")
+    draw = ImageDraw.Draw(canvas)
+    bold, regular = font(0, 22), font(1, 16)
+    for i, (tile, (name, sub)) in enumerate(zip(tiles, titles)):
+        x = i * (tw + GAP)
+        canvas.paste(Image.fromarray(tile).resize((tw, th), Image.LANCZOS), (x, HEAD))
+        for text, f, y, colour in ((name, bold, 8, (11, 11, 11)), (sub, regular, 38, (82, 81, 78))):
+            w = draw.textlength(text, font=f)
+            draw.text((x + (tw - w) / 2, y), text, font=f, fill=colour)
+    return canvas
+
+
+def write(frames, stem, fps):
+    W, H = frames[0].size
+    vw = cv2.VideoWriter(stem + ".mp4", cv2.VideoWriter_fourcc(*"mp4v"), fps, (W - W % 2, H - H % 2))
+    for f in frames:
+        vw.write(cv2.cvtColor(np.asarray(f), cv2.COLOR_RGB2BGR)[:H - H % 2, :W - W % 2])
+    vw.release()
+    pal = frames[len(frames) // 2].quantize(colors=255, method=Image.Quantize.MEDIANCUT)
+    gif = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in frames]
+    gif[0].save(stem + ".gif", save_all=True, append_images=gif[1:], duration=int(1000 / fps), loop=0, optimize=True)
+    print(stem, "%d frames, %dx%d" % (len(frames), W, H))
+
+
+def main_orbit(a):
+    plain = orbit_frames(os.path.join(a.root, "orbit", a.label, a.den + "_m0"))
+    mut = orbit_frames(os.path.join(a.root, "orbit", a.label, a.den + "_m5"))
+    n = min(len(plain), len(mut))
+    if n == 0:
+        raise SystemExit("no orbit frames for %s %s" % (a.label, a.den))
+    shape = plain[0].shape[:2]
+    ref = art.reference(a.root, a.label)
+    mask = np.load(os.path.join(a.root, a.label, "noreuse", "c.medium.npy"))
+    show = ff.display(a.label, ref, mask)  # the paper's exposure for the setup; the view changes, the scale does not
+    rgb = lambda img: (np.clip(show(img), 0, 1)[..., ::-1] * 255 + 0.5).astype(np.uint8)  # noqa: E731
+    titles = orbit_heads(a.den)
+    y0, y1, x0, x1 = content_box([rgb(f) for f in plain[:n:8]])
+    cut = lambda img: rgb(img)[y0:y1, x0:x1]  # noqa: E731
+    frames = [compose_wide([cut(plain[t]), cut(mut[t])], titles, a.width) for t in range(n)]
+    stem = a.out or os.path.join(a.root, "figs", "readme_orbit_%s_%s" % (a.label, a.den))
+    write(frames, stem, a.fps)
+    if a.gif_width:  # a lighter GIF for the README: narrower, every second frame
+        small = [f.resize((a.gif_width, round(f.size[1] * a.gif_width / f.size[0])), Image.LANCZOS) for f in frames[::2]]
+        pal = small[len(small) // 2].quantize(colors=255, method=Image.Quantize.MEDIANCUT)
+        g = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in small]
+        g[0].save(stem + "_small.gif", save_all=True, append_images=g[1:], duration=int(2000 / a.fps), loop=0,
+                  optimize=True)
+
+
+def content_box(frames, threshold=8, pad=0.04):
+    """(y0, y1, x0, x1): where any of `frames` (8-bit RGB) is brighter than `threshold`, padded by `pad` of the
+    frame, inside it -- the medium's extent over the whole orbit."""
+    lit = np.zeros(frames[0].shape[:2], bool)
+    for f in frames:
+        lit |= f.max(axis=2) > threshold
+    ys, xs = np.nonzero(lit)
+    h, w = lit.shape
+    py, px = int(pad * h), int(pad * w)
+    return max(0, ys.min() - py), min(h, ys.max() + 1 + py), max(0, xs.min() - px), min(w, xs.max() + 1 + px)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("root")
@@ -101,7 +187,11 @@ def main(argv=None):
     ap.add_argument("--width", type=int, default=1200)
     ap.add_argument("--fps", type=int, default=12)
     ap.add_argument("--out")
+    ap.add_argument("--orbit", action="store_true")
+    ap.add_argument("--gif-width", type=int, default=0)
     a = ap.parse_args(argv)
+    if a.orbit:
+        return main_orbit(a)
     with open(os.path.join(a.root, "five_denoisers", "results.json")) as fh:
         results = json.load(fh)
     plain = make_video.burst_frames(os.path.join(a.root, "video", a.label, a.den + "_m0"))
