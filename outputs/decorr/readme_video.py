@@ -108,9 +108,28 @@ def orbit_frames(d):
     return [np.nan_to_num(mc.read_exr(p)[..., :3][..., ::-1].astype(np.float64), posinf=0.0) for p in paths]
 
 
-def orbit_heads(den):
+def orbit_heads(den, reference=False):
     name = ff.NAMES[den]
-    return [("Plain ReSTIR", "%s · M cap 200" % name), ("+ 5 mutations", "%s · M cap 200" % name)]
+    heads = [("Plain ReSTIR", "%s · M cap 200" % name), ("+ 5 mutations", "%s · M cap 200" % name)]
+    return heads + [("Reference", "path traced")] if reference else heads
+
+
+def orbit_reference(d, shape):
+    """orbit_reference.py's frames in pose order, resized to `shape` (h, w) (BGR floats), or [] without a run."""
+    poses_file = os.path.join(d, "r.poses.json")
+    if not os.path.exists(poses_file):
+        return []
+    with open(poses_file) as fh:
+        frames = json.load(fh)["frames"]
+    import m_corr as mc
+    out = []
+    for f, _pose in sorted(frames.items(), key=lambda kv: kv[1]):
+        p = os.path.join(d, "r.Accum.output.%s.exr" % f)
+        if not os.path.exists(p):
+            return out
+        img = np.nan_to_num(mc.read_exr(p)[..., :3][..., ::-1].astype(np.float64), posinf=0.0)
+        out.append(fit(img, shape))
+    return out
 
 
 def compose_wide(tiles, titles, width):
@@ -153,10 +172,14 @@ def main_orbit(a):
     mask = np.load(os.path.join(a.root, a.label, "noreuse", "c.medium.npy"))
     show = ff.display(a.label, ref, mask)  # the paper's exposure for the setup; the view changes, the scale does not
     rgb = lambda img: (np.clip(show(img), 0, 1)[..., ::-1] * 255 + 0.5).astype(np.uint8)  # noqa: E731
-    titles = orbit_heads(a.den)
+    refs = orbit_reference(os.path.join(a.root, "orbit", a.label, "ref"), shape)
+    if refs:
+        n = min(n, len(refs))
+    titles = orbit_heads(a.den, reference=bool(refs))
     y0, y1, x0, x1 = content_box([rgb(f) for f in plain[:n:8]])
     cut = lambda img: rgb(img)[y0:y1, x0:x1]  # noqa: E731
-    frames = [compose_wide([cut(plain[t]), cut(mut[t])], titles, a.width) for t in range(n)]
+    frames = [compose_wide([cut(plain[t]), cut(mut[t])] + ([cut(refs[t])] if refs else []), titles, a.width)
+              for t in range(n)]
     stem = a.out or os.path.join(a.root, "figs", "readme_orbit_%s_%s" % (a.label, a.den))
     write(frames, stem, a.fps)
     if a.gif_width:  # a lighter GIF for the README: narrower, every second frame

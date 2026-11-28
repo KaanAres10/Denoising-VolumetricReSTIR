@@ -57,6 +57,26 @@ class TestOrbit(unittest.TestCase):
         self.assertEqual([x[0] for x in h], ["Plain ReSTIR", "+ 5 mutations"])
         self.assertTrue(all("relMSE" not in x[1] and "M cap 200" in x[1] for x in h))
 
+    def test_orbit_heads_add_the_reference(self):
+        self.assertEqual(rv.orbit_heads("optix", reference=True)[2], ("Reference", "path traced"))
+
+    def test_orbit_reference_in_pose_order_and_resized(self):
+        import json
+        import os
+        import tempfile
+        import cv2
+        with tempfile.TemporaryDirectory() as d:
+            for f, v in ((256, 2.0), (128, 1.0)):
+                cv2.imwrite(os.path.join(d, "r.Accum.output.%d.exr" % f), np.full((2, 4, 3), v, np.float32))
+            with open(os.path.join(d, "r.poses.json"), "w") as fh:
+                json.dump({"frames": {"256": 1, "128": 0}}, fh)
+            got = rv.orbit_reference(d, (4, 8))
+        self.assertEqual([g.shape for g in got], [(4, 8, 3)] * 2)
+        self.assertEqual([float(g[0, 0, 0]) for g in got], [1.0, 2.0])
+
+    def test_no_reference_run_gives_none(self):
+        self.assertEqual(rv.orbit_reference("does-not-exist", (4, 8)), [])
+
     def test_orbit_frames_in_frame_order(self):
         import os
         import tempfile

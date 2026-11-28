@@ -1,16 +1,16 @@
 ## Denoising Volumetric ReSTIR
 
 <p align="center">
-  <img src="docs/images/results/orbit_swarm_rr.gif" width="900"
-       alt="Video: the camera orbits a cloud lit by 192 coloured lights, denoised with DLSS Ray Reconstruction. Plain Volumetric ReSTIR on the left shows coloured blotches and streaks that crawl over the cloud; with five mutations per pixel on the right they are gone.">
+  <a href="https://kaanares10.github.io/projects/denoising-volumetricrestir.html"><b>Project page</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/DQLin/VolumetricReSTIRRelease"><b>Original Volumetric ReSTIR</b></a>
 </p>
-<p align="center"><sub>
-The camera orbits a cloud lit by 192 coloured lights (DLSS Ray Reconstruction, M cap 200): plain Volumetric ReSTIR
-on the left, five Metropolis–Hastings mutations per pixel on the right
-(<a href="docs/images/results/orbit_swarm_rr.mp4">mp4</a>). The same orbit through OptiX
-(<a href="docs/images/results/orbit_swarm_optix.mp4">mp4</a>) and with 48 coloured lanterns through OptiX
-(<a href="docs/images/results/orbit_lanterns_optix.mp4">mp4</a>).
-</sub></p>
+
+<p align="center">
+  <img src="docs/images/results/orbit_swarm_rr.gif" width="900"
+       alt="Video: the camera orbits a cloud lit by 192 coloured lights, denoised with DLSS Ray Reconstruction. Left to right: plain Volumetric ReSTIR with coloured blotches that crawl over the cloud, five mutations per pixel without them, and the path-traced reference.">
+</p>
+<p align="center"><sub>Plain ReSTIR · + 5 mutations · path-traced reference — 192 coloured lights, DLSS Ray Reconstruction</sub></p>
 
 A research project at the Chair of Visualization, KTH Royal Institute of Technology, on denoising **Volumetric
 ReSTIR** [Lin et al. 2021]. It first asked how a fixed frame budget is best split between ReSTIR sampling and
@@ -19,8 +19,29 @@ into blotches that denoisers keep. The repository reduces this correlation with 
 for volumetric paths and evaluates the result through five denoisers integrated into Falcor: Intel OIDN, NVIDIA
 OptiX, NVIDIA NRD (RELAX and REBLUR) and DLSS Ray Reconstruction.
 
-Project page: https://kaanares10.github.io/projects/denoising-volumetricrestir.html ·
-Original Volumetric ReSTIR: https://github.com/DQLin/VolumetricReSTIRRelease
+## Videos
+
+The camera orbits the cloud by 90° over 240 frames at M cap 200, after an 800-frame warm-up. Left to right: plain
+Volumetric ReSTIR, five Metropolis–Hastings mutations per pixel, and the path-traced reference.
+
+**192 coloured lights · OptiX**
+
+<p align="center">
+  <img src="docs/images/results/orbit_swarm_optix.gif" width="900"
+       alt="Video: the 192-light cloud orbited through OptiX: plain ReSTIR, five mutations and the reference.">
+</p>
+
+**48 coloured lanterns · OptiX**
+
+<p align="center">
+  <img src="docs/images/results/orbit_lanterns_optix.gif" width="900"
+       alt="Video: a cloud with 48 coloured lanterns orbited through OptiX: plain ReSTIR, five mutations and the reference.">
+</p>
+
+Full-quality mp4: [lights · DLSS RR](docs/images/results/orbit_swarm_rr.mp4) ·
+[lights · OptiX](docs/images/results/orbit_swarm_optix.mp4) ·
+[lanterns · OptiX](docs/images/results/orbit_lanterns_optix.mp4) ·
+[earlier sampling-versus-denoising video](https://github.com/user-attachments/assets/e14cf250-5386-43c5-bc7f-247b2b295c4d)
 
 ---
 
@@ -64,9 +85,6 @@ real-time pipelines still rely on a denoiser. Two questions follow:
 </p>
 <p align="center"><sub>Signed error against the reference (red too bright, blue too dark) through each denoiser,
 without mutations (upper row) and with five (lower row), M cap 200.</sub></p>
-
-An earlier video from the sampling-versus-denoising study:
-https://github.com/user-attachments/assets/e14cf250-5386-43c5-bc7f-247b2b295c4d
 
 ## What Was Added
 
